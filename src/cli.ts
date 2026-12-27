@@ -14,6 +14,7 @@ Usage:
 
 Options:
   --order         Versions in desk order, separated by commas
+  --repeat        Go through the order this many times (default 1)
   --out           PDF to create; an existing file is never overwritten
   --single-sided  For printers without duplex: no blank pages are added
   --preview       Show the summary without writing anything
@@ -36,11 +37,11 @@ async function main(args: string[]): Promise<void> {
     inputs.push({ name, bytes: await readInput(name, path) });
   }
 
-  const job = await prepareJob(
-    inputs,
-    values.order,
-    values['single-sided'] ? 'single' : 'duplex',
-  );
+  const job = await prepareJob(inputs, {
+    order: values.order,
+    repeat: values.repeat ?? '1',
+    sides: values['single-sided'] ? 'single' : 'duplex',
+  });
   for (const warning of job.warnings) console.error(`Warning: ${warning}`);
   console.log(formatSummary(job.plan));
   if (values.preview) {
@@ -58,6 +59,7 @@ function readArguments(args: string[]) {
       allowPositionals: true,
       options: {
         order: { type: 'string' },
+        repeat: { type: 'string' },
         out: { type: 'string' },
         'single-sided': { type: 'boolean' },
         preview: { type: 'boolean' },

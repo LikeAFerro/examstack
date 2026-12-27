@@ -21,6 +21,9 @@ export interface Plan {
   totalSheets: number;
 }
 
+/** Far more than a school needs; it stops a typing slip from freezing the browser. */
+const MAX_COPIES = 2000;
+
 /** Version names ignore case and surrounding spaces, so "a" finds "A". */
 export function versionKey(name: string): string {
   return name.trim().toUpperCase();
@@ -39,6 +42,20 @@ export function parseOrder(text: string): string[] {
     );
   }
   return names;
+}
+
+/** Repeats the whole order: "A,B" twice is A,B,A,B. `times` is what the user typed. */
+export function repeatOrder(order: string[], times: string): string[] {
+  const count = /^\d+$/.test(times.trim()) ? Number(times) : 0;
+  if (count < 1) {
+    throw new ExamstackError('Repeat must be a whole number, 1 or more.');
+  }
+  if (order.length * count > MAX_COPIES) {
+    throw new ExamstackError(
+      `That would be ${order.length * count} copies. The most Examstack makes at once is ${MAX_COPIES}.`,
+    );
+  }
+  return Array.from({ length: count }, () => order).flat();
 }
 
 /** Works out where every copy starts. `versions` are the available PDFs. */

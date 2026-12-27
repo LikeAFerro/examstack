@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseOrder, planCopies } from '../src/core/plan.ts';
+import { parseOrder, planCopies, repeatOrder } from '../src/core/plan.ts';
 
 const versions = [
   { name: 'A', pageCount: 3 },
@@ -23,6 +23,24 @@ test('single-sided: every page is a sheet, with no blanks', () => {
   assert.ok(plan.copies.every((c) => !c.blankAdded));
   assert.equal(plan.totalSheets, 9);
   assert.equal(plan.totalPages, 9);
+});
+
+test('repeat goes through the whole order again', () => {
+  assert.deepEqual(repeatOrder(['A', 'B'], '3'), ['A', 'B', 'A', 'B', 'A', 'B']);
+  assert.deepEqual(repeatOrder(['A', 'B', 'A'], ' 1 '), ['A', 'B', 'A']);
+  const plan = planCopies(repeatOrder(['A', 'B'], '10'), versions, 'duplex');
+  assert.equal(plan.copies.filter((c) => c.version === 'A').length, 10);
+  assert.equal(plan.copies.filter((c) => c.version === 'B').length, 10);
+  assert.equal(plan.totalSheets, 30);
+});
+
+test('a repeat that is not a sensible whole number is rejected', () => {
+  for (const times of ['', '0', '-1', '1.5', '1e3', 'ten']) {
+    assert.throws(() => repeatOrder(['A'], times), { name: 'ExamstackError', message: /whole number/ }, times);
+  }
+  assert.equal(repeatOrder(['A', 'B'], '1000').length, 2000);
+  assert.throws(() => repeatOrder(['A', 'B'], '1001'), { name: 'ExamstackError', message: /2002 copies/ });
+  assert.throws(() => repeatOrder(['A'], '9'.repeat(400)), { name: 'ExamstackError' });
 });
 
 test('a single copy', () => {

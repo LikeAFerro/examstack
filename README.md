@@ -13,7 +13,8 @@ offline, with nothing to install.
 
 1. Drop in your PDFs, or choose them. Each gets a name (A, B, C...) that you can
    change.
-2. Type the desk order, such as `A,B,C,A`.
+2. Type the desk order, such as `A,B,C,A`. To go through it several times, set
+   **Repeat**: `A,B` repeated 10 times prints A,B,A,B... with 10 copies of each.
 3. Choose double-sided or single-sided.
 4. Check the summary and press **Create PDF**.
 
@@ -36,6 +37,9 @@ node src/cli.ts A=exam-a.pdf B=exam-b.pdf C=exam-c.pdf --order A,B,C,A --preview
 
 # Create the PDF
 node src/cli.ts A=exam-a.pdf B=exam-b.pdf C=exam-c.pdf --order A,B,C,A --out print.pdf
+
+# Ten copies of each, alternating A,B,A,B...
+node src/cli.ts A=exam-a.pdf B=exam-b.pdf --order A,B --repeat 10 --out print.pdf
 ```
 
 If A has 3 pages, B has 2 and C has 1, you get:
@@ -90,6 +94,7 @@ For the last two, printing the document to a new PDF usually solves it.
 
 ## Limitations
 
+- One PDF can hold up to 2,000 copies.
 - You get a warning, not a fix, if page sizes or orientations are mixed. Pages
   are never scaled or rotated.
 - Fillable form fields give a warning. Fields that rely on the PDF reader to

@@ -11,6 +11,7 @@ const fileInput = element('files', HTMLInputElement);
 const rejected = element('rejected', HTMLElement);
 const versionList = element('versions', HTMLElement);
 const orderInput = element('order', HTMLInputElement);
+const repeatInput = element('repeat', HTMLInputElement);
 const status = element('status', HTMLElement);
 const warningList = element('warnings', HTMLElement);
 const exportButton = element('export', HTMLButtonElement);
@@ -43,6 +44,7 @@ document.addEventListener('drop', (event) => {
 });
 
 orderInput.addEventListener('input', update);
+repeatInput.addEventListener('input', update);
 for (const radio of document.querySelectorAll('input[name=sides]')) {
   radio.addEventListener('change', update);
 }
@@ -129,7 +131,11 @@ function update(): void {
     status.textContent = 'Add your PDFs and the desk order to see how they will print.';
   } else {
     try {
-      job = planJob(versions, orderInput.value, selectedSides());
+      job = planJob(versions, {
+        order: orderInput.value,
+        repeat: repeatInput.value,
+        sides: selectedSides(),
+      });
       status.textContent = `${job.plan.copies.length} ${job.plan.copies.length === 1 ? 'copy' : 'copies'}: ${totalText(job.plan)}`;
     } catch (error) {
       status.textContent = messageFor(error);

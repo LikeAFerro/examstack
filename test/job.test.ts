@@ -21,8 +21,7 @@ type Inputs = Record<string, Uint8Array>;
 function prepare(inputs: Inputs, order: string, sides: Sides = 'duplex') {
   return prepareJob(
     Object.entries(inputs).map(([name, bytes]) => ({ name, bytes })),
-    order,
-    sides,
+    { order, repeat: '1', sides },
   );
 }
 

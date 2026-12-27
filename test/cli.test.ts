@@ -65,6 +65,18 @@ test('--single-sided adds no blanks and changes the printing advice', () => {
   assert.equal(readPages(readFileSync(join(dir, 'single.pdf'))).length, 9);
 });
 
+test('--repeat goes through the order again', () => {
+  const result = run(...inputs, '--order', 'C,B', '--repeat', '2', '--out', 'repeat.pdf');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(
+    readPages(readFileSync(join(dir, 'repeat.pdf'))).map((page) => page.text),
+    ['C-p1', '', 'B-p1', 'B-p2', 'C-p1', '', 'B-p1', 'B-p2'],
+  );
+  const wrong = run(...inputs, '--order', 'A', '--repeat', 'x', '--preview');
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /^Error: Repeat must be a whole number/);
+});
+
 test('an input file cannot be used as the output', () => {
   const original = readFileSync(join(dir, 'a.pdf'));
   const result = run('A=a.pdf', '--order', 'A', '--out', 'a.pdf');

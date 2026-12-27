@@ -1,6 +1,14 @@
 import { ExamstackError } from './errors.ts';
 import { buildPdf, type ExamVersion, loadVersion, type PageSize } from './pdf.ts';
-import { parseOrder, type Plan, planCopies, type Sides, versionKey } from './plan.ts';
+import { parseOrder, type Plan, planCopies, repeatOrder, type Sides, versionKey } from './plan.ts';
+
+/** What the user chose. Text is passed on exactly as typed. */
+export interface Settings {
+  order: string;
+  /** How many times to go through the order. */
+  repeat: string;
+  sides: Sides;
+}
 
 export interface Job {
   plan: Plan;
@@ -12,20 +20,19 @@ export interface Job {
 /** Opens the PDFs and plans the job in one step. */
 export async function prepareJob(
   inputs: { name: string; bytes: Uint8Array }[],
-  orderText: string,
-  sides: Sides,
+  settings: Settings,
 ): Promise<Job> {
   checkNames(inputs.map((input) => input.name));
   const versions: ExamVersion[] = [];
   for (const { name, bytes } of inputs) versions.push(await loadVersion(name, bytes));
-  return planJob(versions, orderText, sides);
+  return planJob(versions, settings);
 }
 
 /** Checks the names and the order, and returns the summary to show the user. */
-export function planJob(versions: ExamVersion[], orderText: string, sides: Sides): Job {
+export function planJob(versions: ExamVersion[], settings: Settings): Job {
   checkNames(versions.map((version) => version.name));
-  const order = parseOrder(orderText);
-  const plan = planCopies(order, versions, sides);
+  const order = repeatOrder(parseOrder(settings.order), settings.repeat);
+  const plan = planCopies(order, versions, settings.sides);
   const usedKeys = new Set(order.map(versionKey));
   const used = versions.filter((version) => usedKeys.has(versionKey(version.name)));
   const unused = versions.filter((version) => !used.includes(version));
@@ -33,7 +40,7 @@ export function planJob(versions: ExamVersion[], orderText: string, sides: Sides
     plan,
     warnings: [
       ...unused.map((v) => `Version ${v.name} is not in the order, so it will not be printed.`),
-      ...pageWarnings(used, sides),
+      ...pageWarnings(used, settings.sides),
     ],
     build: () => buildPdf(plan, used),
   };

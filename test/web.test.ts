@@ -107,6 +107,21 @@ for (const [name, type] of Object.entries({ chromium, firefox })) {
         await page.getByText('Turn double-sided printing off').waitFor();
       }));
 
+    test('repeat prints the order several times', () =>
+      withPage(async (page) => {
+        await addExams(page);
+        await page.fill('#order', 'C,B');
+        await page.getByLabel('Repeat this order').fill('10');
+        assert.equal(await page.textContent('#status'), '20 copies: 40 pages on 20 duplex sheets');
+        assert.deepEqual(
+          await exportedPages(page),
+          Array.from({ length: 10 }, () => ['C-p1', '', 'B-p1', 'B-p2']).flat(),
+        );
+        await page.getByLabel('Repeat this order').fill('');
+        assert.match((await page.textContent('#status'))!, /Repeat must be a whole number/);
+        assert.ok(await page.isDisabled('#export'));
+      }));
+
     test('dropped files are added, and bad ones explained by file name', () =>
       withPage(async (page) => {
         const files = ['exam B.pdf', 'locked.pdf', 'notes.pdf', 'exam A.pdf'].map((name) => ({
