@@ -53,15 +53,33 @@ export async function encryptedPdf(passwords: {
 export async function layeredPdf(settings: {
   defaults?: (layer: PDFObject) => Record<string, PDFObject | PDFObject[] | string>;
   printState?: string;
+  viewState?: string;
+  /** A visibility rule (OCMD) over the layer, as its own object or inline. */
+  rule?: { P?: string; VE?: (layer: PDFObject) => unknown };
+  inline?: boolean;
 }): Promise<Uint8Array> {
   const doc = await makeDoc('L', 2);
   const layer = doc.context.register(
     doc.context.obj({
       Type: 'OCG',
       Name: PDFString.of('Answers'),
-      ...(settings.printState && { Usage: { Print: { PrintState: settings.printState } } }),
+      Usage: {
+        ...(settings.printState && { Print: { PrintState: settings.printState } }),
+        ...(settings.viewState && { View: { ViewState: settings.viewState } }),
+      },
     }),
   );
+  if (settings.rule) {
+    const { P, VE } = settings.rule;
+    const rule = doc.context.obj({
+      Type: 'OCMD',
+      OCGs: [layer],
+      ...(P && { P }),
+      ...(VE && { VE: VE(layer) }),
+    } as never);
+    const entry = settings.inline ? rule : doc.context.register(rule);
+    doc.getPage(0).node.Resources()!.set(PDFName.of('Properties'), doc.context.obj({ R: entry }));
+  }
   const defaults = settings.defaults?.(layer) ?? {};
   doc.catalog.set(
     PDFName.of('OCProperties'),

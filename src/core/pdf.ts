@@ -5,8 +5,11 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFNull,
   type PDFObject,
   type PDFPage,
+  PDFRef,
+  PDFStream,
 } from '@cantoo/pdf-lib';
 import { ExamstackError } from './errors.ts';
 import { type Plan, versionKey } from './plan.ts';
@@ -37,6 +40,7 @@ export async function loadVersion(
   const doc = await parse(subject, bytes);
   rejectUnsupported(subject, doc);
   try {
+    checkNothingMissing(doc);
     const pages = doc.getPages();
     if (pages.length === 0) throw new Error('no pages');
     return {
@@ -140,10 +144,93 @@ function hasHiddenLayer(doc: PDFDocument): boolean {
   if ((lookupArray(defaults, 'OFF')?.size() ?? 0) > 0) return true;
 
   const groups = lookupArray(layers, 'OCGs');
-  return items(groups).some((group) => {
-    const print = lookupDict(lookupDict(group, 'Usage'), 'Print');
-    return print?.lookup(PDFName.of('PrintState')) === PDFName.of('OFF');
+  const offInUse = items(groups).some((group) => {
+    const usage = lookupDict(group, 'Usage');
+    return ['Print', 'View'].some(
+      (use) => lookupDict(usage, use)?.lookup(PDFName.of(`${use}State`)) === PDFName.of('OFF'),
+    );
   });
+  return offInUse || hasHidingRule(doc);
+}
+
+/**
+ * Content can also be hidden by a rule such as "show only when layer X is off",
+ * with every layer switched on. Any visibility expression is refused, rather
+ * than evaluated.
+ */
+function hasHidingRule(doc: PDFDocument): boolean {
+  // Rules may be objects of their own or written inside another object.
+  const queue: PDFObject[] = doc.context.enumerateIndirectObjects().map(([, object]) => object);
+  while (queue.length > 0) {
+    const object = queue.pop()!;
+    if (object instanceof PDFArray) queue.push(...object.asArray());
+    const dict = object instanceof PDFStream ? object.dict : object;
+    if (!(dict instanceof PDFDict)) continue;
+    if (dict.get(PDFName.of('Type')) === PDFName.of('OCMD')) {
+      const policy = dict.lookup(PDFName.of('P'));
+      if (dict.has(PDFName.of('VE'))) return true;
+      if (policy === PDFName.of('AllOff') || policy === PDFName.of('AnyOff')) return true;
+    }
+    queue.push(...dict.values());
+  }
+  return false;
+}
+
+/**
+ * A reference to an object that is not in the file reads as "nothing", so a
+ * lost page or lost page content would print as blank or not at all. Throws if
+ * anything needed to draw the pages is missing.
+ */
+function checkNothingMissing(doc: PDFDocument): void {
+  const resolve = (value: PDFObject): PDFObject => {
+    if (!(value instanceof PDFRef)) return value;
+    const found = doc.context.lookup(value);
+    if (found === undefined || found === PDFNull) throw new Error(`missing object ${value}`);
+    return found;
+  };
+
+  const tree: PDFObject[] = [doc.catalog.Pages()];
+  const seenNodes = new Set<PDFObject>();
+  while (tree.length > 0) {
+    const node = resolve(tree.pop()!);
+    if (!(node instanceof PDFDict) || seenNodes.has(node)) throw new Error('broken page tree');
+    seenNodes.add(node);
+    const kids = node.lookup(PDFName.of('Kids'));
+    if (kids instanceof PDFArray) tree.push(...kids.asArray());
+  }
+
+  const needed: PDFObject[] = [];
+  for (const page of doc.getPages()) {
+    const contents = page.node.get(PDFName.of('Contents'));
+    if (contents && contents !== PDFNull) {
+      const value = resolve(contents);
+      const parts = value instanceof PDFArray ? value.asArray().map(resolve) : [value];
+      if (!parts.every((part) => part instanceof PDFStream)) throw new Error('broken page content');
+    }
+    const resources = page.node.Resources();
+    if (page.node.getInheritableAttribute(PDFName.of('Resources')) && !resources) {
+      throw new Error('missing resources');
+    }
+    if (resources) needed.push(resources);
+    for (const entry of page.node.Annots()?.asArray() ?? []) {
+      const annotation = resolve(entry);
+      const appearance = annotation instanceof PDFDict && annotation.get(PDFName.of('AP'));
+      if (appearance) needed.push(appearance);
+    }
+  }
+
+  // Back links and private editing data are never drawn.
+  const ignored = new Set(['Parent', 'P', 'Metadata', 'PieceInfo'].map((key) => PDFName.of(key)));
+  const seen = new Set<PDFObject>();
+  while (needed.length > 0) {
+    const value = resolve(needed.pop()!);
+    if (seen.has(value)) continue;
+    seen.add(value);
+    if (value instanceof PDFArray) needed.push(...value.asArray());
+    const dict = value instanceof PDFStream ? value.dict : value;
+    if (!(dict instanceof PDFDict)) continue;
+    for (const [key, entry] of dict.entries()) if (!ignored.has(key)) needed.push(entry);
+  }
 }
 
 function hasFormField(page: PDFPage): boolean {

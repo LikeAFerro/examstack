@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PDFDocument } from '@cantoo/pdf-lib';
+import {
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  type PDFObject,
+  type PDFPage,
+  type PDFRef,
+} from '@cantoo/pdf-lib';
 import { prepareJob } from '../src/core/job.ts';
 import type { Sides } from '../src/core/plan.ts';
 import {
@@ -204,10 +212,46 @@ test('layers are rejected only if something hidden would be printed', async () =
   const off = await layeredPdf({ defaults: (layer) => ({ OFF: [layer] }) });
   const baseOff = await layeredPdf({ defaults: () => ({ BaseState: 'OFF' }) });
   const noPrint = await layeredPdf({ printState: 'OFF' });
+  const noView = await layeredPdf({ viewState: 'OFF' });
+  await assert.rejects(prepare({ A: noView }, 'A'), rejected);
+  // Every layer is on, but a rule still hides content.
+  for (const rule of [{ P: 'AllOff' }, { P: 'AnyOff' }, { VE: (l: PDFObject) => ['Not', l] }]) {
+    for (const inline of [false, true]) {
+      await assert.rejects(prepare({ A: await layeredPdf({ rule, inline }) }, 'A'), rejected);
+    }
+  }
+  await assertFaithful({ A: await layeredPdf({ rule: { P: 'AllOn' } }) }, 'A');
   await assert.rejects(prepare({ A: off }, 'A'), rejected);
   await assert.rejects(prepare({ A: baseOff }, 'A'), rejected);
   await assert.rejects(prepare({ A: noPrint }, 'A'), rejected);
   await assertFaithful({ A: await layeredPdf({}) }, 'A');
+});
+
+test('a PDF that refers to something it does not contain is rejected', async () => {
+  const losses: Record<string, (doc: PDFDocument, page: PDFPage) => PDFRef> = {
+    page: (_, page) => page.ref,
+    content: (_, page) => {
+      const contents = page.node.Contents();
+      return (contents instanceof PDFArray ? contents.get(0) : page.node.get(PDFName.of('Contents'))) as PDFRef;
+    },
+    font: (_, page) =>
+      page.node.Resources()!.lookup(PDFName.of('Font'), PDFDict).values()[0] as PDFRef,
+    resources: (doc, page) => {
+      const ref = doc.context.register(page.node.Resources()!);
+      page.node.set(PDFName.of('Resources'), ref);
+      return ref;
+    },
+  };
+  for (const [what, lose] of Object.entries(losses)) {
+    const doc = await PDFDocument.load(await makePdf('A', 3));
+    await doc.flush();
+    doc.context.delete(lose(doc, doc.getPage(1)));
+    await assert.rejects(
+      prepare({ A: await doc.save() }, 'A'),
+      { name: 'ExamstackError', message: /could not be read/ },
+      what,
+    );
+  }
 });
 
 test('XFA forms are rejected', async () => {

@@ -23,7 +23,7 @@ Phases 1 (core + CLI) and 2 (teacher page) are done.
 - The page must never contact the network. Its policy blocks requests, but not WebRTC or navigation, so `build.ts` also rejects networking code.
 - `@cantoo/pdf-lib`, because the original pdf-lib is unmaintained. qpdf (WebAssembly) is the fallback.
 - Always load with `throwOnInvalidObject: true`; the default silently drops damaged content.
-- Reject hidden layers: copying pages loses layer settings, so an answer key could be printed.
+- Reject hidden layers and hiding rules (copying pages loses them, so an answer key could be printed), and references to missing objects (they print as blank).
 - Copy all uses of a version in one `copyPages` call, or the output grows with every copy.
 - Tests compare text and pixels through Poppler, not the library. Never commit real exams (`*.pdf` is ignored).
 - User-fixable problems throw `ExamstackError`; anything else is a bug and keeps its stack trace.

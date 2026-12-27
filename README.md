@@ -88,8 +88,9 @@ Check with a test print.
 
 - **Encrypted PDFs**, including those that open without a password but restrict
   printing or editing. Export them again without protection.
-- **Damaged or incomplete PDFs**, which could lose questions without warning.
-- **PDFs with hidden or non-printing layers.** Combining pages would make the
+- **Damaged or incomplete PDFs**, including ones that refer to missing pages or
+  content, which could lose questions without warning.
+- **PDFs with hidden or non-printing layers**, or rules that hide layer content. Combining pages would make the
   layers visible, and they might hold the answers.
 - **Adobe XFA forms.**
 
