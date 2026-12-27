@@ -34,11 +34,17 @@ Copy  Version  Starts on page  Pages        Sheets
 Total: 12 pages on 6 duplex sheets
 ```
 
+If your printer cannot print double-sided, add `--single-sided`: every page gets
+its own sheet and no blanks are added. Use that file only with double-sided
+printing turned off, or two students may share a sheet.
+
 Version names can be anything without a comma, such as `"Form 1=exam.pdf"`.
 Capital letters don't matter in the order. Examstack never changes the input
 files and never overwrites an existing file.
 
 ## Printing
+
+For a double-sided file:
 
 1. Choose **double-sided, flip on long edge**. The PDF asks for this setting,
    but many PDF readers ignore the request, so check it yourself.
@@ -46,6 +52,9 @@ files and never overwrites an existing file.
 3. Turn off any "skip blank pages" option in the printer settings. Without the
    blanks, later copies start on the back of a sheet.
 4. Test with a short order before printing a whole class.
+
+For a `--single-sided` file, choose single-sided printing instead of step 1; step
+3 doesn't matter.
 
 If every page is landscape, "flip on short edge" may be the right choice.
 Check with a test print.

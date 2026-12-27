@@ -1,6 +1,6 @@
 import { ExamstackError } from './errors.ts';
 import { buildPdf, type ExamVersion, loadVersion, type PageSize } from './pdf.ts';
-import { parseOrder, type Plan, planCopies, versionKey } from './plan.ts';
+import { parseOrder, type Plan, planCopies, type Sides, versionKey } from './plan.ts';
 
 export interface Job {
   plan: Plan;
@@ -9,17 +9,23 @@ export interface Job {
   build(): Promise<Uint8Array>;
 }
 
-/** Checks the PDFs and the order, and returns the summary to show the user. */
+/** Opens the PDFs and plans the job in one step. */
 export async function prepareJob(
   inputs: { name: string; bytes: Uint8Array }[],
   orderText: string,
+  sides: Sides,
 ): Promise<Job> {
   checkNames(inputs.map((input) => input.name));
-  const order = parseOrder(orderText);
   const versions: ExamVersion[] = [];
   for (const { name, bytes } of inputs) versions.push(await loadVersion(name, bytes));
+  return planJob(versions, orderText, sides);
+}
 
-  const plan = planCopies(order, versions);
+/** Checks the names and the order, and returns the summary to show the user. */
+export function planJob(versions: ExamVersion[], orderText: string, sides: Sides): Job {
+  checkNames(versions.map((version) => version.name));
+  const order = parseOrder(orderText);
+  const plan = planCopies(order, versions, sides);
   const usedKeys = new Set(order.map(versionKey));
   const used = versions.filter((version) => usedKeys.has(versionKey(version.name)));
   const unused = versions.filter((version) => !used.includes(version));
@@ -27,7 +33,7 @@ export async function prepareJob(
     plan,
     warnings: [
       ...unused.map((v) => `Version ${v.name} is not in the order, so it will not be printed.`),
-      ...pageWarnings(used),
+      ...pageWarnings(used, sides),
     ],
     build: () => buildPdf(plan, used),
   };
@@ -48,7 +54,7 @@ function checkNames(names: string[]): void {
   }
 }
 
-function pageWarnings(versions: ExamVersion[]): string[] {
+function pageWarnings(versions: ExamVersion[], sides: Sides): string[] {
   const warnings: string[] = [];
 
   const sizes: { size: PageSize; names: Set<string> }[] = [];
@@ -65,7 +71,7 @@ function pageWarnings(versions: ExamVersion[]): string[] {
   }
 
   const allPages = versions.flatMap((version) => version.pageSizes);
-  if (allPages.some(isLandscape) && !allPages.every(isLandscape)) {
+  if (sides === 'duplex' && allPages.some(isLandscape) && !allPages.every(isLandscape)) {
     warnings.push(
       'Portrait and landscape pages are mixed. Check on a test print that the backs are the right way up.',
     );

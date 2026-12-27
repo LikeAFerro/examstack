@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import { prepareJob } from '../src/core/job.ts';
+import type { Sides } from '../src/core/plan.ts';
 import {
   A4,
   A5,
@@ -16,16 +18,21 @@ import { type ReadPage, readPages } from './support/poppler.ts';
 
 type Inputs = Record<string, Uint8Array>;
 
-function prepare(inputs: Inputs, order: string) {
+function prepare(inputs: Inputs, order: string, sides: Sides = 'duplex') {
   return prepareJob(
     Object.entries(inputs).map(([name, bytes]) => ({ name, bytes })),
     order,
+    sides,
   );
 }
 
 /** Builds the job and checks every output page against its source page. */
-async function assertFaithful(inputs: Inputs, order: string): Promise<ReadPage[]> {
-  const job = await prepare(inputs, order);
+async function assertFaithful(
+  inputs: Inputs,
+  order: string,
+  sides: Sides = 'duplex',
+): Promise<ReadPage[]> {
+  const job = await prepare(inputs, order, sides);
   const output = readPages(await job.build());
   const sources = Object.fromEntries(
     Object.entries(inputs).map(([name, bytes]) => [name, readPages(bytes)]),
@@ -34,7 +41,9 @@ async function assertFaithful(inputs: Inputs, order: string): Promise<ReadPage[]
   assert.equal(output.length, job.plan.totalPages);
   for (const copy of job.plan.copies) {
     const source = sources[copy.version]!;
-    assert.equal(copy.startPage % 2, 1, 'every copy starts on the front of a sheet');
+    if (sides === 'duplex') {
+      assert.equal(copy.startPage % 2, 1, 'every copy starts on the front of a sheet');
+    }
     for (const [index, expected] of source.entries()) {
       const actual = output[copy.startPage - 1 + index]!;
       const where = `copy ${copy.number}, page ${index + 1}`;
@@ -68,6 +77,24 @@ test('acceptance case: page order and content of A,B,C,A', async () => {
     output.map((page) => page.text),
     ['A-p1', 'A-p2', 'A-p3', '', 'B-p1', 'B-p2', 'C-p1', '', 'A-p1', 'A-p2', 'A-p3', ''],
   );
+});
+
+test('single-sided output has the same pages without blanks', async () => {
+  const inputs = { A: await makePdf('A', 3), B: await makePdf('B', [{ rotate: 90 }]) };
+  const output = await assertFaithful(inputs, 'A,B,A', 'single');
+  assert.deepEqual(
+    output.map((page) => page.text),
+    ['A-p1', 'A-p2', 'A-p3', 'B-p1', 'A-p1', 'A-p2', 'A-p3'],
+  );
+  assert.deepEqual((await prepare(inputs, 'A,B', 'single')).warnings, [], 'there are no backs to check');
+});
+
+test('the output suggests the matching print setting', async () => {
+  const inputs = { A: await makePdf('A', 1) };
+  for (const [sides, expected] of [['duplex', 'DuplexFlipLongEdge'], ['single', 'Simplex']] as const) {
+    const doc = await PDFDocument.load(await (await prepare(inputs, 'A', sides)).build());
+    assert.equal(doc.catalog.getViewerPreferences()?.getDuplex(), expected);
+  }
 });
 
 test('a single copy, with an even and an odd page count', async () => {

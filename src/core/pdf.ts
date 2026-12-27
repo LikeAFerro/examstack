@@ -25,10 +25,17 @@ export interface ExamVersion {
   doc: PDFDocument;
 }
 
-/** Opens one version, refusing anything that might not print as it looks. */
-export async function loadVersion(name: string, bytes: Uint8Array): Promise<ExamVersion> {
-  const doc = await parse(name, bytes);
-  rejectUnsupported(name, doc);
+/**
+ * Opens one version, refusing anything that might not print as it looks.
+ * `subject` is what error messages call the file.
+ */
+export async function loadVersion(
+  name: string,
+  bytes: Uint8Array,
+  subject = `Version ${name}`,
+): Promise<ExamVersion> {
+  const doc = await parse(subject, bytes);
+  rejectUnsupported(subject, doc);
   try {
     const pages = doc.getPages();
     if (pages.length === 0) throw new Error('no pages');
@@ -40,7 +47,7 @@ export async function loadVersion(name: string, bytes: Uint8Array): Promise<Exam
       doc,
     };
   } catch {
-    throw unreadable(name);
+    throw unreadable(subject);
   }
 }
 
@@ -68,11 +75,13 @@ export async function buildPdf(plan: Plan, versions: ExamVersion[]): Promise<Uin
   }
 
   // A hint only: some PDF readers preselect this in the print dialog.
-  out.catalog.getOrCreateViewerPreferences().setDuplex(Duplex.DuplexFlipLongEdge);
+  out.catalog
+    .getOrCreateViewerPreferences()
+    .setDuplex(plan.sides === 'duplex' ? Duplex.DuplexFlipLongEdge : Duplex.Simplex);
   return out.save();
 }
 
-async function parse(name: string, bytes: Uint8Array): Promise<PDFDocument> {
+async function parse(subject: string, bytes: Uint8Array): Promise<PDFDocument> {
   try {
     // By default the library skips damaged objects, which would silently drop
     // questions from an exam. Strict mode makes it fail instead.
@@ -81,14 +90,14 @@ async function parse(name: string, bytes: Uint8Array): Promise<PDFDocument> {
       updateMetadata: false,
       ignoreEncryption: true,
     });
-    if (doc.isEncrypted) throw encrypted(name);
+    if (doc.isEncrypted) throw encrypted(subject);
     // A file cut off exactly between two objects still parses, but has no end marker.
-    if (!endsLikeAPdf(bytes)) throw unreadable(name);
+    if (!endsLikeAPdf(bytes)) throw unreadable(subject);
     return doc;
   } catch (error) {
     if (error instanceof ExamstackError) throw error;
     // Encryption also makes objects look damaged, so find out which it was.
-    throw (await isEncrypted(bytes)) ? encrypted(name) : unreadable(name);
+    throw (await isEncrypted(bytes)) ? encrypted(subject) : unreadable(subject);
   }
 }
 
@@ -105,18 +114,18 @@ function endsLikeAPdf(bytes: Uint8Array): boolean {
   return new TextDecoder('latin1').decode(bytes.subarray(-1024)).includes('%%EOF');
 }
 
-function rejectUnsupported(name: string, doc: PDFDocument): void {
+function rejectUnsupported(subject: string, doc: PDFDocument): void {
   const form = lookupDict(doc.catalog, 'AcroForm');
   if (form?.has(PDFName.of('XFA'))) {
     throw new ExamstackError(
-      `Version ${name} is an Adobe XFA form, which is not supported. Print it to a new PDF and use that file.`,
+      `${subject} is an Adobe XFA form, which is not supported. Print it to a new PDF and use that file.`,
     );
   }
   // Layer visibility is stored outside the pages and is lost when they are
   // copied, so a hidden layer (an answer key, say) would be printed.
   if (hasHiddenLayer(doc)) {
     throw new ExamstackError(
-      `Version ${name} has hidden or non-printing layers, which would become visible. Print it to a new PDF and use that file.`,
+      `${subject} has hidden or non-printing layers, which would become visible. Print it to a new PDF and use that file.`,
     );
   }
 }
@@ -185,14 +194,14 @@ function items(array: PDFArray | undefined): (PDFObject | undefined)[] {
   return Array.from({ length: array?.size() ?? 0 }, (_, i) => array!.lookup(i));
 }
 
-function encrypted(name: string): ExamstackError {
+function encrypted(subject: string): ExamstackError {
   return new ExamstackError(
-    `Version ${name} is encrypted or password-protected. Export it again without protection, including printing or editing restrictions.`,
+    `${subject} is encrypted or password-protected. Export it again without protection, including printing or editing restrictions.`,
   );
 }
 
-function unreadable(name: string): ExamstackError {
+function unreadable(subject: string): ExamstackError {
   return new ExamstackError(
-    `Version ${name} could not be read: it is damaged, incomplete or not a PDF. Export it again.`,
+    `${subject} could not be read: it is damaged, incomplete or not a PDF. Export it again.`,
   );
 }

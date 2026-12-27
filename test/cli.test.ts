@@ -57,6 +57,14 @@ test('--out creates the PDF, then refuses to overwrite it', () => {
   assert.deepEqual(readFileSync(join(dir, 'print.pdf')), written);
 });
 
+test('--single-sided adds no blanks and changes the printing advice', () => {
+  const result = run(...inputs, '--order', 'A,B,C,A', '--single-sided', '--out', 'single.pdf');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Total: 9 pages on 9 single-sided sheets/);
+  assert.match(result.stdout, /Turn double-sided printing off/);
+  assert.equal(readPages(readFileSync(join(dir, 'single.pdf'))).length, 9);
+});
+
 test('an input file cannot be used as the output', () => {
   const original = readFileSync(join(dir, 'a.pdf'));
   const result = run('A=a.pdf', '--order', 'A', '--out', 'a.pdf');

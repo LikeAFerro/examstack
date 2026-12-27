@@ -4,18 +4,20 @@ import { parseArgs } from 'node:util';
 import { ExamstackError } from './core/errors.ts';
 import { type Job, prepareJob } from './core/job.ts';
 import type { Plan } from './core/plan.ts';
+import { pagesText, printAdvice, totalText } from './core/summary.ts';
 
-const USAGE = `Combine exam versions into one PDF for duplex printing.
+const USAGE = `Combine exam versions into one PDF, printed in desk order.
 
 Usage:
   examstack A=a.pdf B=b.pdf --order A,B,A --out print.pdf
   examstack A=a.pdf B=b.pdf --order A,B,A --preview
 
 Options:
-  --order    Versions in desk order, separated by commas
-  --out      PDF to create; an existing file is never overwritten
-  --preview  Show the summary without writing anything
-  --help     Show this text
+  --order         Versions in desk order, separated by commas
+  --out           PDF to create; an existing file is never overwritten
+  --single-sided  For printers without duplex: no blank pages are added
+  --preview       Show the summary without writing anything
+  --help          Show this text
 `;
 
 async function main(args: string[]): Promise<void> {
@@ -34,14 +36,18 @@ async function main(args: string[]): Promise<void> {
     inputs.push({ name, bytes: await readInput(name, path) });
   }
 
-  const job = await prepareJob(inputs, values.order);
+  const job = await prepareJob(
+    inputs,
+    values.order,
+    values['single-sided'] ? 'single' : 'duplex',
+  );
   for (const warning of job.warnings) console.error(`Warning: ${warning}`);
   console.log(formatSummary(job.plan));
   if (values.preview) {
     console.log('\nPreview only: no file was written.');
   } else {
     await writeOutput(values.out!, job);
-    console.log(`\nCreated ${values.out}. Print it double-sided, flipping on the long edge.`);
+    console.log(`\nCreated ${values.out}. ${printAdvice(job.plan)}`);
   }
 }
 
@@ -53,6 +59,7 @@ function readArguments(args: string[]) {
       options: {
         order: { type: 'string' },
         out: { type: 'string' },
+        'single-sided': { type: 'boolean' },
         preview: { type: 'boolean' },
         help: { type: 'boolean' },
       },
@@ -102,7 +109,7 @@ function formatSummary(plan: Plan): string {
       String(copy.number),
       copy.version,
       String(copy.startPage),
-      `${copy.pageCount}${copy.blankAdded ? ' + 1 blank' : ''}`,
+      pagesText(copy),
       String(copy.sheets),
     ]),
   ];
@@ -110,7 +117,7 @@ function formatSummary(plan: Plan): string {
   const table = rows.map((row) =>
     row.map((cell, column) => cell.padEnd(widths[column]!)).join('  ').trimEnd(),
   );
-  return [...table, '', `Total: ${plan.totalPages} pages on ${plan.totalSheets} duplex sheets`].join('\n');
+  return [...table, '', `Total: ${totalText(plan)}`].join('\n');
 }
 
 function code(error: unknown): string | undefined {

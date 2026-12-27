@@ -1,5 +1,8 @@
 import { ExamstackError } from './errors.ts';
 
+/** Duplex puts two pages on each sheet; single leaves every back empty. */
+export type Sides = 'duplex' | 'single';
+
 /** One student's copy, as it will sit in the output. Page numbers start at 1. */
 export interface Copy {
   number: number;
@@ -12,6 +15,7 @@ export interface Copy {
 }
 
 export interface Plan {
+  sides: Sides;
   copies: Copy[];
   totalPages: number;
   totalSheets: number;
@@ -41,7 +45,9 @@ export function parseOrder(text: string): string[] {
 export function planCopies(
   order: string[],
   versions: { name: string; pageCount: number }[],
+  sides: Sides,
 ): Plan {
+  const pagesPerSheet = sides === 'duplex' ? 2 : 1;
   const byKey = new Map(versions.map((version) => [versionKey(version.name), version]));
   const copies: Copy[] = [];
   let totalSheets = 0;
@@ -54,17 +60,17 @@ export function planCopies(
         `Entry ${index + 1} of the order is "${name}", but there is no version with that name. Available: ${available}.`,
       );
     }
-    const sheets = Math.ceil(version.pageCount / 2);
+    const sheets = Math.ceil(version.pageCount / pagesPerSheet);
     copies.push({
       number: index + 1,
       version: version.name,
-      startPage: totalSheets * 2 + 1,
+      startPage: totalSheets * pagesPerSheet + 1,
       pageCount: version.pageCount,
-      blankAdded: version.pageCount % 2 === 1,
+      blankAdded: version.pageCount % pagesPerSheet !== 0,
       sheets,
     });
     totalSheets += sheets;
   }
 
-  return { copies, totalPages: totalSheets * 2, totalSheets };
+  return { sides, copies, totalPages: totalSheets * pagesPerSheet, totalSheets };
 }
