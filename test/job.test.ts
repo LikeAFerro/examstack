@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { prepareJob } from '../src/core/job.ts';
+import {
+  A4,
+  A5,
+  encryptedPdf,
+  formPdf,
+  layeredPdf,
+  makePdf,
+  type PageSpec,
+  xfaPdf,
+} from './support/pdfs.ts';
+import { type ReadPage, readPages } from './support/poppler.ts';
+
+type Inputs = Record<string, Uint8Array>;
+
+function prepare(inputs: Inputs, order: string) {
+  return prepareJob(
+    Object.entries(inputs).map(([name, bytes]) => ({ name, bytes })),
+    order,
+  );
+}
+
+/** Builds the job and checks every output page against its source page. */
+async function assertFaithful(inputs: Inputs, order: string): Promise<ReadPage[]> {
+  const job = await prepare(inputs, order);
+  const output = readPages(await job.build());
+  const sources = Object.fromEntries(
+    Object.entries(inputs).map(([name, bytes]) => [name, readPages(bytes)]),
+  );
+
+  assert.equal(output.length, job.plan.totalPages);
+  for (const copy of job.plan.copies) {
+    const source = sources[copy.version]!;
+    assert.equal(copy.startPage % 2, 1, 'every copy starts on the front of a sheet');
+    for (const [index, expected] of source.entries()) {
+      const actual = output[copy.startPage - 1 + index]!;
+      const where = `copy ${copy.number}, page ${index + 1}`;
+      assert.equal(actual.text, expected.text, where);
+      assert.equal(actual.size, expected.size, where);
+      assert.equal(actual.rotation, expected.rotation, where);
+      assert.ok(actual.pixels.equals(expected.pixels), `${where} looks different`);
+      assert.ok(!actual.isWhite, `${where} is unexpectedly blank`);
+    }
+    if (copy.blankAdded) {
+      const last = output[copy.startPage - 1 + source.length - 1]!;
+      const blank = output[copy.startPage - 1 + source.length]!;
+      assert.equal(blank.text, '');
+      assert.ok(blank.isWhite);
+      assert.equal(blank.size, last.size);
+      assert.equal(blank.rotation, last.rotation);
+      assert.equal(blank.pixels.length, last.pixels.length);
+    }
+  }
+  return output;
+}
+
+test('acceptance case: page order and content of A,B,C,A', async () => {
+  const inputs = {
+    A: await makePdf('A', 3),
+    B: await makePdf('B', 2),
+    C: await makePdf('C', 1),
+  };
+  const output = await assertFaithful(inputs, 'A,B,C,A');
+  assert.deepEqual(
+    output.map((page) => page.text),
+    ['A-p1', 'A-p2', 'A-p3', '', 'B-p1', 'B-p2', 'C-p1', '', 'A-p1', 'A-p2', 'A-p3', ''],
+  );
+});
+
+test('a single copy, with an even and an odd page count', async () => {
+  assert.equal((await assertFaithful({ A: await makePdf('A', 4) }, 'A')).length, 4);
+  assert.equal((await assertFaithful({ A: await makePdf('A', 1) }, 'A')).length, 2);
+});
+
+const layouts: Record<string, PageSpec> = {
+  'rotated 90': { rotate: 90 },
+  'rotated 180': { rotate: 180 },
+  'rotated 270': { rotate: 270 },
+  landscape: { size: [842, 595] },
+  'landscape, rotated 90': { size: [842, 595], rotate: 90 },
+  cropped: { crop: [100, 150, 300, 400] },
+  'cropped and rotated': { crop: [100, 150, 300, 400], rotate: 90 },
+  'scaled by UserUnit': { size: A5, userUnit: 2 },
+};
+for (const [name, spec] of Object.entries(layouts)) {
+  test(`keeps the layout, and pads to match: ${name}`, async () => {
+    await assertFaithful({ A: await makePdf('A', [spec]) }, 'A,A');
+  });
+}
+
+test('the blank matches the page before it, not the first page', async () => {
+  const output = await assertFaithful({ A: await makePdf('A', [{}, {}, { size: A5, rotate: 90 }]) }, 'A');
+  assert.match(output[3]!.size, /^420 x 595/);
+  assert.equal(output[3]!.rotation, '90');
+});
+
+test('thirty copies stay about as small as one', async () => {
+  const inputs = { A: await makePdf('A', 3), B: await makePdf('B', 4) };
+  const order = Array.from({ length: 30 }, (_, i) => 'AB'[i % 2]).join(',');
+  await assertFaithful(inputs, order);
+
+  // Pseudo-random text barely compresses, so any duplication would show.
+  let seed = 1;
+  const noise = Array.from({ length: 40000 }, () => {
+    seed = (seed * 48271) % 2147483647;
+    return String.fromCharCode(65 + (seed % 26));
+  });
+  const heavy = await makePdf(noise.join(''), 1);
+  assert.ok(heavy.length > 20000);
+  const size = async (copies: number) =>
+    (await (await prepare({ H: heavy }, Array(copies).fill('H').join(','))).build()).length;
+  const [one, thirty] = [await size(1), await size(30)];
+  assert.ok(thirty < one * 2, `one copy is ${one} bytes, thirty are ${thirty}`);
+});
+
+test('inputs are left untouched', async () => {
+  const bytes = await makePdf('A', 3);
+  const before = bytes.slice();
+  await (await prepare({ A: bytes }, 'A,A')).build();
+  assert.deepEqual(bytes, before);
+});
+
+test('encrypted PDFs are rejected, even if they open without a password', async () => {
+  for (const passwords of [
+    { userPassword: 'u', ownerPassword: 'o' },
+    { ownerPassword: 'o' },
+  ]) {
+    await assert.rejects(prepare({ A: await encryptedPdf(passwords) }, 'A'), {
+      name: 'ExamstackError',
+      message: /Version A is encrypted/,
+    });
+  }
+});
+
+test('files that are empty or not PDFs are rejected', async () => {
+  for (const text of ['', 'just some text', '%PDF-1.7\n', '%PDF-1.7\n%%EOF\n']) {
+    await assert.rejects(prepare({ A: new TextEncoder().encode(text) }, 'A'), {
+      name: 'ExamstackError',
+      message: /Version A could not be read/,
+    });
+  }
+});
+
+test('a PDF cut short anywhere is rejected, never silently shortened', async () => {
+  const whole = await makePdf('A', 3);
+  // Stop before the end marker; losing only the final newline does no harm.
+  const end = Buffer.from(whole).lastIndexOf('%%EOF');
+  for (let length = 0; length <= end; length += 7) {
+    await assert.rejects(
+      prepare({ A: whole.slice(0, length) }, 'A'),
+      { name: 'ExamstackError', message: /could not be read/ },
+      `cut at ${length} of ${whole.length}`,
+    );
+  }
+});
+
+test('layers are rejected only if something hidden would be printed', async () => {
+  const rejected = { name: 'ExamstackError', message: /hidden or non-printing layers/ };
+  const off = await layeredPdf({ defaults: (layer) => ({ OFF: [layer] }) });
+  const baseOff = await layeredPdf({ defaults: () => ({ BaseState: 'OFF' }) });
+  const noPrint = await layeredPdf({ printState: 'OFF' });
+  await assert.rejects(prepare({ A: off }, 'A'), rejected);
+  await assert.rejects(prepare({ A: baseOff }, 'A'), rejected);
+  await assert.rejects(prepare({ A: noPrint }, 'A'), rejected);
+  await assertFaithful({ A: await layeredPdf({}) }, 'A');
+});
+
+test('XFA forms are rejected', async () => {
+  await assert.rejects(prepare({ A: await xfaPdf() }, 'A'), {
+    name: 'ExamstackError',
+    message: /XFA/,
+  });
+});
+
+test('ordinary form fields keep their contents and give a warning', async () => {
+  const inputs = { F: await formPdf() };
+  assert.match((await prepare(inputs, 'F')).warnings.join(), /Version F has fillable form fields/);
+  const [page] = await assertFaithful(inputs, 'F');
+  assert.match(page!.text, /FIELDVALUE/);
+});
+
+test('warns about mixed sizes and orientations, but not rounding', async () => {
+  const a4 = await makePdf('A', [{ size: A4 }]);
+  const warnings = async (inputs: Inputs, order: string) => (await prepare(inputs, order)).warnings;
+
+  assert.deepEqual(await warnings({ A: a4, B: await makePdf('B', [{ size: [595.32, 841.92] }]) }, 'A,B'), []);
+  assert.deepEqual(await warnings({ A: a4, B: await makePdf('B', [{ size: A5 }]) }, 'A,B'), [
+    'Page sizes are mixed: 210 × 297 mm (A); 148 × 210 mm (B).',
+  ]);
+  const landscape = await warnings({ A: a4, B: await makePdf('B', [{ rotate: 90 }]) }, 'A,B');
+  assert.equal(landscape.length, 1);
+  assert.match(landscape[0]!, /Portrait and landscape/);
+});
+
+test('a version missing from the order gives a warning, and only that', async () => {
+  const inputs = { A: await makePdf('A', 2), B: await makePdf('B', [{ size: A5 }]) };
+  assert.deepEqual((await prepare(inputs, 'A')).warnings, [
+    'Version B is not in the order, so it will not be printed.',
+  ]);
+});
+
+test('bad version names are rejected', async () => {
+  const bytes = await makePdf('A', 1);
+  await assert.rejects(prepare({}, 'A'), { name: 'ExamstackError', message: /at least one PDF/ });
+  await assert.rejects(prepare({ A: bytes, a: bytes }, 'A'), { name: 'ExamstackError', message: /both called "a"/ });
+  await assert.rejects(prepare({ 'A,B': bytes }, 'A'), { name: 'ExamstackError', message: /comma/ });
+  await assert.rejects(prepare({ A: bytes }, 'A,Z'), { name: 'ExamstackError', message: /"Z"/ });
+});
