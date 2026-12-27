@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Examstack logo</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .ink { fill: #e6eaee; }
+      .accent { fill: #86b7f0; }
+      .paper { fill: #171b1f; }
+      .separator { stroke: #171b1f; }
+      .lines { stroke: #e6eaee; }
+    }
+  </style>
+  <!-- Back sheet -->
+  <path class="ink" fill="#1d2329" d="M27 15H71Q74 15 77 18L83 24V79Q83 89 73 89H27Q18 89 18 80V24Q18 15 27 15Z"/>
+  <!-- Middle sheet -->
+  <path class="accent separator" fill="#1f5fa8" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" d="M36 26H84Q87.5 26 90 28.5L96 34.5V91Q96 100 87 100H36Q27 100 27 91V35Q27 26 36 26Z"/>
+  <!-- Front sheet -->
+  <path class="ink separator" fill="#1d2329" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round" d="M46 37H84Q88 37 91 40L103 52Q105 54 105 58V103Q105 113 95 113H46Q37 113 37 104V46Q37 37 46 37Z"/>
+  <path class="paper" fill="#ffffff" d="M47 43H82V54Q82 59 87 59H99V102Q99 107 94 107H47Q43 107 43 103V47Q43 43 47 43Z"/>
+  <path class="lines" stroke="#1d2329" stroke-width="6" stroke-linecap="round" d="M53 73H89M53 85H83"/>
+</svg>

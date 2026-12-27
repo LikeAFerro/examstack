@@ -93,6 +93,7 @@ for (const name of (process.env.EXAMSTACK_BROWSERS ?? 'chromium,firefox').split(
     test('acceptance case, from choosing files to the exported PDF', () =>
       withPage(async (page) => {
         assert.ok(await page.isDisabled('#export'));
+        assert.ok(await page.locator('header img').evaluate((img) => (img as HTMLImageElement).naturalWidth > 0));
         await addExams(page);
         await page.fill('#order', 'A,B,C,A');
         await page.waitForSelector('#export:enabled');
@@ -181,14 +182,20 @@ for (const name of (process.env.EXAMSTACK_BROWSERS ?? 'chromium,firefox').split(
     test('the page cannot send anything over the network', async () => {
       const page = await browser.newPage();
       await page.goto(pageUrl);
-      const outcome = await page.evaluate(async () => {
-        const violation = new Promise<string>((resolve) =>
-          document.addEventListener('securitypolicyviolation', (e) => resolve(e.effectiveDirective)),
-        );
+      const blocked = await page.evaluate(async () => {
+        const directives: string[] = [];
+        document.addEventListener('securitypolicyviolation', (e) => directives.push(e.effectiveDirective));
         await fetch('https://example.invalid/', { method: 'POST', body: 'exam' }).catch(() => {});
-        return Promise.race([violation, new Promise<string>((r) => setTimeout(r, 2000, 'not blocked'))]);
+        // Only embedded images are allowed: an address could carry data out.
+        await new Promise((resolve) => {
+          const image = new Image();
+          image.onload = image.onerror = resolve;
+          image.src = 'https://example.invalid/?exam';
+        });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        return directives;
       });
-      assert.equal(outcome, 'connect-src');
+      assert.deepEqual(blocked, ['connect-src', 'img-src']);
       await page.close();
     });
   });

@@ -31,9 +31,17 @@ if (found) throw new Error(`The page must not contain "${found[0]}": it could se
 
 const style = readText('src/web/style.css');
 
+// The drawing has a wide margin; trim it, or it is too small in a browser tab.
+const drawing = readText('src/web/logo.svg');
+const trimmed = drawing.replace('viewBox="0 0 128 128"', 'viewBox="11 13.5 102 102"');
+if (trimmed === drawing) throw new Error('The logo changed: set its trimmed viewBox again');
+const logo = `data:image/svg+xml;base64,${Buffer.from(trimmed).toString('base64')}`;
+
 const values: Record<string, string> = {
   // default-src 'none' blocks requests, and the hashes allow only our own code.
-  csp: `default-src 'none'; script-src '${hash(script)}'; style-src '${hash(style)}'; base-uri 'none'; form-action 'none'`,
+  // Images may only come from the page itself, which is what data: means.
+  csp: `default-src 'none'; script-src '${hash(script)}'; style-src '${hash(style)}'; img-src data:; base-uri 'none'; form-action 'none'`,
+  logo,
   style,
   script,
   licences: escapeHtml(licences(Object.keys(bundle.metafile.inputs))),
