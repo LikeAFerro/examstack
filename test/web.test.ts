@@ -179,6 +179,33 @@ for (const name of (process.env.EXAMSTACK_BROWSERS ?? 'chromium,firefox').split(
         assert.equal(await page.getByLabel('Version name for exam C.pdf').inputValue(), 'A');
       }));
 
+    test('code in file names and text boxes is shown as text, never run', () =>
+      withPage(async (page) => {
+        const code = '<img src=x onerror="globalThis.attacked=true">';
+        const bytes = [...readFileSync(file('exam B.pdf'))];
+        await page.evaluate(({ code, bytes }) => {
+          const data = new DataTransfer();
+          data.items.add(new File([new Uint8Array(bytes)], `${code}.pdf`));
+          data.items.add(new File(['not a PDF'], `bad ${code}.pdf`));
+          document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+        }, { code, bytes });
+        await page.locator('#versions li').waitFor();
+        await page.locator('#rejected li').waitFor();
+        assert.equal(await page.textContent('#versions .file'), `${code}.pdf`);
+        assert.ok((await page.textContent('#rejected'))!.includes(code));
+
+        // As an unknown version, the code is quoted in the message.
+        await page.fill('#order', code);
+        assert.ok((await page.textContent('#status'))!.includes(code));
+        // As a version name, it appears in the summary.
+        await page.locator('#versions input').fill(code);
+        assert.equal(await page.locator('#copies tbody td').nth(1).textContent(), code);
+
+        // The only image is the logo, so none of it became part of the page.
+        assert.equal(await page.locator('img').count(), 1);
+        assert.equal(await page.evaluate(() => 'attacked' in globalThis), false);
+      }));
+
     test('the page cannot send anything over the network', async () => {
       const page = await browser.newPage();
       await page.goto(pageUrl);
