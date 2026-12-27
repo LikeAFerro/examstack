@@ -32,4 +32,4 @@ Phases 1 (core + CLI) and 2 (teacher page) are done.
 Test authoring, grading, student data, printer drivers, stapling, uploads, telemetry.
 
 ## Git
-Commit at milestones with tests passing. Never push or publish.
+Commit at milestones with tests passing. Pushing to `main` publishes the page to GitHub Pages, so push only when the user asks.

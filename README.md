@@ -8,8 +8,8 @@ Your files stay on your computer: Examstack makes no network connections.
 
 ## Usage
 
-Open `examstack.html` in Edge, Chrome or Firefox. It is a single file that works
-offline, with nothing to install.
+**Open <https://likeaferro.github.io/examstack/>** in Edge, Chrome or Firefox.
+There is nothing to install, and your PDFs are processed on your own computer.
 
 1. Drop in your PDFs, or choose them. Each gets a name (A, B, C...) that you can
    change.
@@ -18,7 +18,8 @@ offline, with nothing to install.
 3. Choose double-sided or single-sided.
 4. Check the summary and press **Create PDF**.
 
-To make `examstack.html` from the source code, install
+The page is a single file, `examstack.html`, that also works offline. To make it
+from the source code, install
 [Node.js](https://nodejs.org) 22.18 or later, then run `npm ci` and
 `npm run build` in this folder. The page is written to `dist/examstack.html`, and
 you can copy it to a USB stick or a shared folder.
@@ -28,9 +29,6 @@ update adds any. As a second safeguard, a content security policy tells the
 browser to run only the page's own code and to block its web requests. That
 policy cannot block every route (WebRTC, for example), so it is not the only
 protection.
-
-If your school blocks local HTML files, the same file also works from any web
-server. The PDFs are still processed on your computer.
 
 ### Command line
 
@@ -120,7 +118,7 @@ npm run check    # type-check, build the page and run all tests
 ```
 
 CI runs the same checks on Linux, and on Windows with the installed Edge and
-Chrome. To test installed browsers yourself, set
+Chrome. Every push to `main` that passes them all is published to the page above. To test installed browsers yourself, set
 `EXAMSTACK_BROWSERS=msedge,chrome`.
 
 ## Licence
