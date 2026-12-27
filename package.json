@@ -1,0 +1,26 @@
+{
+  "name": "examstack",
+  "version": "0.1.0",
+  "description": "Combine exam versions into one print-ready duplex PDF, in desk order",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "examstack": "src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "dependencies": {
+    "@cantoo/pdf-lib": "2.11.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "7.1.2"
+  }
+}
