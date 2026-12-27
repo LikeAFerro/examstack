@@ -46,5 +46,6 @@ export function readPages(pdf: Uint8Array): ReadPage[] {
 }
 
 function run(command: string, args: string[]): string {
-  return execFileSync(command, args, { encoding: 'utf8' });
+  // Poppler writes Windows line endings on Windows.
+  return execFileSync(command, args, { encoding: 'utf8' }).replaceAll('\r\n', '\n');
 }

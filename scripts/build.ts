@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { build } from 'esbuild';
 
 const root = join(import.meta.dirname, '..');
-const web = join(root, 'src/web');
 
 const bundle = await build({
   absWorkingDir: root,
@@ -22,7 +21,7 @@ const bundle = await build({
 // in strings and regular expressions, where the escaped form means the same.
 const script = bundle.outputFiles[0]!.text.replaceAll('<!--', '\\x3C!--');
 if (/<\/script/i.test(script)) throw new Error('The script would end its HTML element early');
-const style = readFileSync(join(web, 'style.css'), 'utf8');
+const style = readText('src/web/style.css');
 
 const values: Record<string, string> = {
   // default-src 'none' forbids every network request, so files cannot leave.
@@ -31,7 +30,7 @@ const values: Record<string, string> = {
   script,
   licences: escapeHtml(licences(Object.keys(bundle.metafile.inputs))),
 };
-const html = readFileSync(join(web, 'index.html'), 'utf8').replace(
+const html = readText('src/web/index.html').replace(
   /\{\{(\w+)\}\}/g,
   (_, key: string) => values[key]!,
 );
@@ -79,7 +78,9 @@ function licences(files: string[]): string {
 }
 
 function readText(path: string): string {
-  return readFileSync(join(root, path), 'utf8');
+  // Browsers hash inline code with Unix line endings, but Git on Windows may
+  // check files out with CRLF. A mismatch would make the page block itself.
+  return readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n');
 }
 
 function hash(text: string): string {

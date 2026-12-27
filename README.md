@@ -115,6 +115,10 @@ npx playwright-core install chromium-headless-shell firefox
 npm run check    # type-check, build the page and run all tests
 ```
 
+CI runs the same checks on Linux, and on Windows with the installed Edge and
+Chrome. To test installed browsers yourself, set
+`EXAMSTACK_BROWSERS=msedge,chrome`.
+
 ## Licence
 
 [MIT](LICENSE). For the dependencies, see

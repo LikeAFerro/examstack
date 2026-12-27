@@ -1,4 +1,5 @@
 // Drives the built page (npm run build) in real browsers, opened from disk.
+// EXAMSTACK_BROWSERS picks them, for example "msedge,chrome" for installed ones.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,13 +36,24 @@ test('the page carries the notices of the code inside it', () => {
   }
 });
 
-for (const [name, type] of Object.entries({ chromium, firefox })) {
+const launchers: Record<string, () => Promise<Browser>> = {
+  chromium: () => chromium.launch(),
+  firefox: () => firefox.launch(),
+  msedge: () => chromium.launch({ channel: 'msedge' }),
+  chrome: () => chromium.launch({ channel: 'chrome' }),
+};
+
+for (const name of (process.env.EXAMSTACK_BROWSERS ?? 'chromium,firefox').split(',')) {
+  const launch = launchers[name];
+  if (!launch) throw new Error(`Unknown browser "${name}" in EXAMSTACK_BROWSERS`);
+
   describe(name, () => {
     let browser: Browser;
     before(async () => {
-      browser = await type.launch();
+      browser = await launch();
+      console.log(`${name} ${browser.version()}`);
     });
-    after(() => browser.close());
+    after(() => browser?.close());
 
     /** Opens the page, and fails the test on any script error or network request. */
     async function withPage(run: (page: Page) => Promise<void>): Promise<void> {

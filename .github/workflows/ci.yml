@@ -4,18 +4,43 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            browsers: chromium,firefox
+          # The installed Edge and Chrome, as on teachers' PCs.
+          - os: windows-latest
+            browsers: msedge,chrome,firefox
+    env:
+      EXAMSTACK_BROWSERS: ${{ matrix.browsers }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install Poppler (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Install Poppler (Windows)
+        if: runner.os == 'Windows'
+        run: choco install poppler --version=26.9.0 -y --no-progress
       - run: npm ci
-      - run: npx playwright-core install --with-deps chromium-headless-shell firefox
+      - name: Install test browsers (Linux)
+        if: runner.os == 'Linux'
+        run: npx playwright-core install --with-deps chromium-headless-shell firefox
+      - name: Install test browsers (Windows)
+        if: runner.os == 'Windows'
+        run: npx playwright-core install firefox
       - run: npm run check
       - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
         with:
           name: examstack
           path: dist/examstack.html
+          if-no-files-found: error

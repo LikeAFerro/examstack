@@ -7,7 +7,7 @@ Phases 1 (core + CLI) and 2 (teacher page) are done.
 - `npm ci`, then `npx playwright-core install chromium-headless-shell firefox` for the tests
 - `npm run build` - write `dist/examstack.html`, the file teachers use
 - `npm run check` - type-check, build and all tests (needs `poppler-utils`)
-- `node --test test/plan.test.ts` - one test file
+- `node --test test/plan.test.ts` - one test file; `EXAMSTACK_BROWSERS=msedge,chrome` tests installed browsers (CI does, on Windows)
 - `node src/cli.ts A=a.pdf --order A,A --preview` - run it
 
 ## Layout
