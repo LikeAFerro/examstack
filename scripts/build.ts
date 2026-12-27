@@ -41,6 +41,7 @@ const values: Record<string, string> = {
   // default-src 'none' blocks requests, and the hashes allow only our own code.
   // Images may only come from the page itself, which is what data: means.
   csp: `default-src 'none'; script-src '${hash(script)}'; style-src '${hash(style)}'; img-src data:; base-uri 'none'; form-action 'none'`,
+  version: JSON.parse(readText('package.json')).version,
   logo,
   style,
   script,

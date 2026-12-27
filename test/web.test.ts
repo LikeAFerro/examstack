@@ -24,8 +24,10 @@ before(async () => {
 });
 after(() => rmSync(dir, { recursive: true }));
 
-test('the page carries the notices of the code inside it', () => {
+test('the page shows its version and the notices of the code inside it', () => {
   const html = readFileSync(new URL(pageUrl), 'utf8');
+  const { version } = JSON.parse(readFileSync(join(import.meta.dirname, '../package.json'), 'utf8'));
+  assert.ok(html.includes(`<p>Version ${version}</p>`));
   const expected = [
     'Andrew Dillon', 'Photopea', 'Mozilla Foundation', 'Devon Govett', 'Niklas von Hertzen',
     'Dan Burzo', 'Arjun Barrett', 'Dulin Marat', 'Tao Qiufeng', 'Microsoft Corporation',

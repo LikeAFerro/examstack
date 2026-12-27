@@ -33,3 +33,4 @@ Test authoring, grading, student data, printer drivers, stapling, uploads, telem
 
 ## Git
 Commit at milestones with tests passing. Pushing to `main` publishes the page to GitHub Pages, so push only when the user asks.
+Release: `npm version X.Y.Z --no-git-tag-version`, commit, push, then `gh release create vX.Y.Z` with the `examstack.html` that CI built.

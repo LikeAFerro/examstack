@@ -18,8 +18,9 @@ There is nothing to install, and your PDFs are processed on your own computer.
 3. Choose double-sided or single-sided.
 4. Check the summary and press **Create PDF**.
 
-The page is a single file, `examstack.html`, that also works offline. To make it
-from the source code, install
+To use it offline, download
+[`examstack.html`](https://github.com/LikeAFerro/examstack/releases/latest/download/examstack.html)
+from the latest release and open it. To make that file from the source code, install
 [Node.js](https://nodejs.org) 22.18 or later, then run `npm ci` and
 `npm run build` in this folder. The page is written to `dist/examstack.html`, and
 you can copy it to a USB stick or a shared folder.

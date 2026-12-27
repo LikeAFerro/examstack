@@ -1,6 +1,6 @@
 {
   "name": "examstack",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Combine exam versions into one print-ready duplex PDF, in desk order",
   "license": "MIT",
   "private": true,
