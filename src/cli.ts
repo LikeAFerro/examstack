@@ -48,7 +48,7 @@ async function main(args: string[]): Promise<void> {
     console.log('\nPreview only: no file was written.');
   } else {
     await writeOutput(values.out!, job);
-    console.log(`\nCreated ${values.out}. ${printAdvice(job.plan)}`);
+    console.log(`\nCreated ${values.out}. ${printAdvice(job.plan, job.flipEdge)}`);
   }
 }
 

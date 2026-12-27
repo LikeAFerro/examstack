@@ -12,7 +12,7 @@ import {
   PDFStream,
 } from '@cantoo/pdf-lib';
 import { ExamstackError } from './errors.ts';
-import { type Plan, versionKey } from './plan.ts';
+import { type FlipEdge, type Plan, versionKey } from './plan.ts';
 
 /** Printed page size in points (1/72 inch), as the reader sees it. */
 export interface PageSize {
@@ -56,7 +56,11 @@ export async function loadVersion(
 }
 
 /** Writes the planned copies, in order, into one new PDF. */
-export async function buildPdf(plan: Plan, versions: ExamVersion[]): Promise<Uint8Array> {
+export async function buildPdf(
+  plan: Plan,
+  versions: ExamVersion[],
+  flipEdge: FlipEdge,
+): Promise<Uint8Array> {
   const out = await PDFDocument.create();
 
   // All copies of a version are made in one copyPages call: pages copied
@@ -79,9 +83,10 @@ export async function buildPdf(plan: Plan, versions: ExamVersion[]): Promise<Uin
   }
 
   // A hint only: some PDF readers preselect this in the print dialog.
+  const flip = flipEdge === 'short' ? Duplex.DuplexFlipShortEdge : Duplex.DuplexFlipLongEdge;
   out.catalog
     .getOrCreateViewerPreferences()
-    .setDuplex(plan.sides === 'duplex' ? Duplex.DuplexFlipLongEdge : Duplex.Simplex);
+    .setDuplex(plan.sides === 'duplex' ? flip : Duplex.Simplex);
   return out.save();
 }
 
@@ -213,7 +218,9 @@ function checkNothingMissing(doc: PDFDocument): void {
     }
     if (resources) needed.push(resources);
     for (const entry of page.node.Annots()?.asArray() ?? []) {
-      const annotation = resolve(entry);
+      // Some editors delete an annotation but leave its reference. It never
+      // shows in the original either, so nothing is lost.
+      const annotation = doc.context.lookup(entry);
       const appearance = annotation instanceof PDFDict && annotation.get(PDFName.of('AP'));
       if (appearance) needed.push(appearance);
     }

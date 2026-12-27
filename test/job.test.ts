@@ -11,6 +11,7 @@ import {
 } from '@cantoo/pdf-lib';
 import { prepareJob } from '../src/core/job.ts';
 import type { Sides } from '../src/core/plan.ts';
+import { printAdvice } from '../src/core/summary.ts';
 import {
   A4,
   A5,
@@ -96,11 +97,19 @@ test('single-sided output has the same pages without blanks', async () => {
   assert.deepEqual((await prepare(inputs, 'A,B', 'single')).warnings, [], 'there are no backs to check');
 });
 
-test('the output suggests the matching print setting', async () => {
-  const inputs = { A: await makePdf('A', 1) };
-  for (const [sides, expected] of [['duplex', 'DuplexFlipLongEdge'], ['single', 'Simplex']] as const) {
-    const doc = await PDFDocument.load(await (await prepare(inputs, 'A', sides)).build());
-    assert.equal(doc.catalog.getViewerPreferences()?.getDuplex(), expected);
+test('the output and the advice suggest the matching print setting', async () => {
+  const landscape: PageSpec = { size: [842, 595] };
+  const cases: [PageSpec[], Sides, string, RegExp][] = [
+    [[{}], 'duplex', 'DuplexFlipLongEdge', /long edge/],
+    [[landscape, { rotate: 90 }], 'duplex', 'DuplexFlipShortEdge', /short edge/],
+    [[{}, landscape], 'duplex', 'DuplexFlipLongEdge', /long edge/],
+    [[landscape], 'single', 'Simplex', /single-sided/],
+  ];
+  for (const [pages, sides, setting, advice] of cases) {
+    const job = await prepare({ A: await makePdf('A', pages) }, 'A', sides);
+    const doc = await PDFDocument.load(await job.build());
+    assert.equal(doc.catalog.getViewerPreferences()?.getDuplex(), setting);
+    assert.match(printAdvice(job.plan, job.flipEdge), advice);
   }
 });
 
@@ -252,6 +261,13 @@ test('a PDF that refers to something it does not contain is rejected', async () 
       what,
     );
   }
+});
+
+test('a leftover reference to a deleted annotation does no harm', async () => {
+  const doc = await PDFDocument.load(await formPdf());
+  const deleted = doc.context.nextRef();
+  doc.getPage(0).node.Annots()!.push(deleted);
+  await assertFaithful({ F: await doc.save() }, 'F,F');
 });
 
 test('XFA forms are rejected', async () => {

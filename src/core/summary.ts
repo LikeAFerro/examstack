@@ -1,4 +1,4 @@
-import type { Copy, Plan } from './plan.ts';
+import type { Copy, FlipEdge, Plan } from './plan.ts';
 
 /** For example "3 + 1 blank". */
 export function pagesText(copy: Copy): string {
@@ -11,10 +11,13 @@ export function totalText(plan: Plan): string {
 }
 
 /** What to choose in the print dialog. */
-export function printAdvice(plan: Plan): string {
-  return plan.sides === 'duplex'
-    ? 'Print 1 copy, double-sided, flipping on the long edge. Turn off any "skip blank pages" option.'
-    : 'Print 1 copy, single-sided. Turn double-sided printing off, or two students may share a sheet.';
+export function printAdvice(plan: Plan, flipEdge: FlipEdge): string {
+  if (plan.sides === 'single') {
+    return 'Print 1 copy, single-sided. Turn double-sided printing off, or two students may share a sheet.';
+  }
+  const edge =
+    flipEdge === 'short' ? 'short edge, because every page is landscape' : 'long edge';
+  return `Print 1 copy, double-sided, flipping on the ${edge}. Turn off any "skip blank pages" option.`;
 }
 
 function count(amount: number, noun: string): string {

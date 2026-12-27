@@ -3,6 +3,9 @@ import { ExamstackError } from './errors.ts';
 /** Duplex puts two pages on each sheet; single leaves every back empty. */
 export type Sides = 'duplex' | 'single';
 
+/** Which edge of the paper to flip on, so that the backs are the right way up. */
+export type FlipEdge = 'long' | 'short';
+
 /** One student's copy, as it will sit in the output. Page numbers start at 1. */
 export interface Copy {
   number: number;

@@ -168,7 +168,7 @@ async function exportPdf(): Promise<void> {
     const bytes = await current.build();
     if (job !== current) return; // the inputs changed meanwhile
     download(bytes);
-    message = `Created ${OUTPUT_NAME}. If your browser did not ask where to save it, look in your downloads. ${printAdvice(current.plan)}`;
+    message = `Created ${OUTPUT_NAME}. If your browser did not ask where to save it, look in your downloads. ${printAdvice(current.plan, current.flipEdge)}`;
   } catch (error) {
     message = messageFor(error);
   }

@@ -81,8 +81,8 @@ For a double-sided file:
 For a single-sided file, choose single-sided printing instead of step 1; step
 3 doesn't matter.
 
-If every page is landscape, "flip on short edge" may be the right choice.
-Check with a test print.
+If every page is landscape, choose **flip on short edge** instead. Examstack says
+so after creating the file. Printers differ, so check with a test print.
 
 ## What is refused, and why
 
@@ -90,8 +90,8 @@ Check with a test print.
   printing or editing. Export them again without protection.
 - **Damaged or incomplete PDFs**, including ones that refer to missing pages or
   content, which could lose questions without warning.
-- **PDFs with hidden or non-printing layers**, or rules that hide layer content. Combining pages would make the
-  layers visible, and they might hold the answers.
+- **PDFs with hidden or non-printing layers**, or rules that hide layer content.
+  Combining pages would make the layers visible, and they might hold the answers.
 - **Adobe XFA forms.**
 
 For the last two, printing the document to a new PDF usually solves it.

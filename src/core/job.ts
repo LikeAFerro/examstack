@@ -1,6 +1,14 @@
 import { ExamstackError } from './errors.ts';
 import { buildPdf, type ExamVersion, loadVersion, type PageSize } from './pdf.ts';
-import { parseOrder, type Plan, planCopies, repeatOrder, type Sides, versionKey } from './plan.ts';
+import {
+  type FlipEdge,
+  parseOrder,
+  type Plan,
+  planCopies,
+  repeatOrder,
+  type Sides,
+  versionKey,
+} from './plan.ts';
 
 /** What the user chose. Text is passed on exactly as typed. */
 export interface Settings {
@@ -12,6 +20,7 @@ export interface Settings {
 
 export interface Job {
   plan: Plan;
+  flipEdge: FlipEdge;
   warnings: string[];
   /** Creates the output. Until this is called, nothing has been produced. */
   build(): Promise<Uint8Array>;
@@ -36,13 +45,17 @@ export function planJob(versions: ExamVersion[], settings: Settings): Job {
   const usedKeys = new Set(order.map(versionKey));
   const used = versions.filter((version) => usedKeys.has(versionKey(version.name)));
   const unused = versions.filter((version) => !used.includes(version));
+  // Landscape pages lie sideways on the paper, so their side edges are the short ones.
+  const allLandscape = used.every((version) => version.pageSizes.every(isLandscape));
+  const flipEdge = allLandscape ? 'short' : 'long';
   return {
     plan,
+    flipEdge,
     warnings: [
       ...unused.map((v) => `Version ${v.name} is not in the order, so it will not be printed.`),
       ...pageWarnings(used, settings.sides),
     ],
-    build: () => buildPdf(plan, used),
+    build: () => buildPdf(plan, used, flipEdge),
   };
 }
 
