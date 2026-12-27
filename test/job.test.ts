@@ -7,6 +7,7 @@ import {
   encryptedPdf,
   formPdf,
   layeredPdf,
+  makeDoc,
   makePdf,
   type PageSpec,
   xfaPdf,
@@ -152,6 +153,22 @@ test('a PDF cut short anywhere is rejected, never silently shortened', async () 
       prepare({ A: whole.slice(0, length) }, 'A'),
       { name: 'ExamstackError', message: /could not be read/ },
       `cut at ${length} of ${whole.length}`,
+    );
+  }
+});
+
+test('a PDF damaged in the middle is rejected, even with its ending intact', async () => {
+  const doc = await makeDoc('A', 3);
+  const text = Buffer.from(await doc.save({ useObjectStreams: false })).toString('latin1');
+  // Break the start of each object in turn, keeping every other byte in place.
+  const starts = [...text.matchAll(/\d+ 0 obj\n<</g)].map((match) => match.index + match[0].length - 2);
+  assert.ok(starts.length > 5);
+  for (const start of starts) {
+    const damaged = Buffer.from(`${text.slice(0, start)}??${text.slice(start + 2)}`, 'latin1');
+    await assert.rejects(
+      prepare({ A: damaged }, 'A'),
+      { name: 'ExamstackError', message: /could not be read/ },
+      `damaged at ${start}`,
     );
   }
 });

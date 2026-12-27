@@ -1,0 +1,87 @@
+# Examstack
+
+Combines finished exam versions (A, B, C...) into one PDF that prints
+double-sided in desk order. Every student's copy starts on the front of a new
+sheet.
+
+Your files stay on your computer: Examstack makes no network connections.
+
+**Status:** the command line works. A page for teachers that opens in the
+browser, with nothing to install, is planned next.
+
+## Usage
+
+You need [Node.js](https://nodejs.org) 22.18 or later. In this folder, run
+`npm ci` once, then:
+
+```sh
+# See the summary without writing anything
+node src/cli.ts A=exam-a.pdf B=exam-b.pdf C=exam-c.pdf --order A,B,C,A --preview
+
+# Create the PDF
+node src/cli.ts A=exam-a.pdf B=exam-b.pdf C=exam-c.pdf --order A,B,C,A --out print.pdf
+```
+
+If A has 3 pages, B has 2 and C has 1, this prints:
+
+```
+Copy  Version  Starts on page  Pages        Sheets
+1     A        1               3 + 1 blank  2
+2     B        5               2            1
+3     C        7               1 + 1 blank  1
+4     A        9               3 + 1 blank  2
+
+Total: 12 pages on 6 duplex sheets
+```
+
+Version names can be anything without a comma, such as `"Form 1=exam.pdf"`.
+Capital letters don't matter in the order. Examstack never changes the input
+files and never overwrites an existing file.
+
+## Printing
+
+1. Choose **double-sided, flip on long edge**. The PDF asks for this setting,
+   but many PDF readers ignore the request, so check it yourself.
+2. Print **1 copy** of the whole file: it already contains every student's copy.
+3. Turn off any "skip blank pages" option in the printer settings. Without the
+   blanks, later copies start on the back of a sheet.
+4. Test with a short order before printing a whole class.
+
+If every page is landscape, "flip on short edge" may be the right choice.
+Check with a test print.
+
+## What is refused, and why
+
+- **Encrypted PDFs**, including those that open without a password but restrict
+  printing or editing. Export them again without protection.
+- **Damaged or incomplete PDFs**, which could lose questions without warning.
+- **PDFs with hidden or non-printing layers.** Combining pages would make the
+  layers visible, and they might hold the answers.
+- **Adobe XFA forms.**
+
+For the last two, printing the document to a new PDF usually solves it.
+
+## Limitations
+
+- You get a warning, not a fix, if page sizes or orientations are mixed. Pages
+  are never scaled or rotated.
+- Fillable form fields give a warning. Fields that rely on the PDF reader to
+  draw their contents may come out empty.
+- Damage inside a page's compressed text or images may not be detected.
+- Bookmarks are dropped, and links between pages may not work. Neither affects
+  printing.
+
+## Development
+
+The tests also need Poppler (`poppler-utils` on Fedora and Debian), which reads
+the output independently of the library that wrote it.
+
+```sh
+npm ci
+npm run check    # type-check and run all tests
+```
+
+## Licence
+
+[MIT](LICENSE). For the dependencies, see
+[THIRD_PARTY_LICENCES.md](THIRD_PARTY_LICENCES.md).
