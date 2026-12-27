@@ -23,8 +23,11 @@ To make `examstack.html` from the source code, install
 `npm run build` in this folder. The page is written to `dist/examstack.html`, and
 you can copy it to a USB stick or a shared folder.
 
-The browser itself stops the page from using the network, through a content
-security policy that forbids every connection.
+The page contains no code that uses the network, and the build fails if a library
+update adds any. As a second safeguard, a content security policy tells the
+browser to run only the page's own code and to block its web requests. That
+policy cannot block every route (WebRTC, for example), so it is not the only
+protection.
 
 If your school blocks local HTML files, the same file also works from any web
 server. The PDFs are still processed on your computer.

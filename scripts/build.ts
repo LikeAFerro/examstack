@@ -21,10 +21,18 @@ const bundle = await build({
 // in strings and regular expressions, where the escaped form means the same.
 const script = bundle.outputFiles[0]!.text.replaceAll('<!--', '\\x3C!--');
 if (/<\/script/i.test(script)) throw new Error('The script would end its HTML element early');
+
+// The security policy below cannot block WebRTC or moving to another address,
+// so also refuse any code, ours or a library's, that could contact the network.
+const forbidden =
+  /\b(fetch|XMLHttpRequest|WebSocket|WebTransport|EventSource|sendBeacon|RTCPeerConnection|importScripts|location|eval)\b|window\.open|new Function/;
+const found = forbidden.exec(script);
+if (found) throw new Error(`The page must not contain "${found[0]}": it could send files away`);
+
 const style = readText('src/web/style.css');
 
 const values: Record<string, string> = {
-  // default-src 'none' forbids every network request, so files cannot leave.
+  // default-src 'none' blocks requests, and the hashes allow only our own code.
   csp: `default-src 'none'; script-src '${hash(script)}'; style-src '${hash(style)}'; base-uri 'none'; form-action 'none'`,
   style,
   script,

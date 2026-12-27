@@ -20,7 +20,7 @@ Phases 1 (core + CLI) and 2 (teacher page) are done.
 
 ## Key decisions
 - `src/core` must run in a browser: no Node APIs. Teachers get one offline HTML file, for locked-down Windows PCs.
-- The page's security policy forbids all network access. Keep it that way.
+- The page must never contact the network. Its policy blocks requests, but not WebRTC or navigation, so `build.ts` also rejects networking code.
 - `@cantoo/pdf-lib`, because the original pdf-lib is unmaintained. qpdf (WebAssembly) is the fallback.
 - Always load with `throwOnInvalidObject: true`; the default silently drops damaged content.
 - Reject hidden layers: copying pages loses layer settings, so an answer key could be printed.
