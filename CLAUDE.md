@@ -1,11 +1,12 @@
 # Examstack
 
-Merges exam versions into one duplex PDF in desk order; each copy starts on a new sheet.
-Phase 1 (core + CLI) is done. Phase 2 (teacher page) waits for the user to confirm a physical test print.
+Merges exam versions into one PDF in desk order, duplex or single-sided; each copy starts on a new sheet.
+Phases 1 (core + CLI) and 2 (teacher page) are done.
 
 ## Commands
-- `npm ci` - install. There is no build step: Node >= 22.18 runs TypeScript directly.
-- `npm run check` - type-check and all tests (needs `poppler-utils`)
+- `npm ci`, then `npx playwright-core install chromium-headless-shell firefox` for the tests
+- `npm run build` - write `dist/examstack.html`, the file teachers use
+- `npm run check` - type-check, build and all tests (needs `poppler-utils`)
 - `node --test test/plan.test.ts` - one test file
 - `node src/cli.ts A=a.pdf --order A,A --preview` - run it
 
@@ -13,11 +14,13 @@ Phase 1 (core + CLI) is done. Phase 2 (teacher page) waits for the user to confi
 - `src/core/plan.ts` - order parsing and page arithmetic, no PDFs
 - `src/core/pdf.ts` - the only file that uses the PDF library
 - `src/core/job.ts` - checks, warnings, preview, build; entry point for any interface
-- `src/cli.ts` - arguments, files, summary text
+- `src/cli.ts`, `src/web/` - the two interfaces; shared wording is in `src/core/summary.ts`
+- `scripts/build.ts` - packs the page, its security policy and all licence notices
 - `test/support/` - synthetic PDFs, Poppler reader
 
 ## Key decisions
-- `src/core` must run in a browser: no Node APIs. Phase 2 is one offline HTML file for locked-down Windows PCs.
+- `src/core` must run in a browser: no Node APIs. Teachers get one offline HTML file, for locked-down Windows PCs.
+- The page's security policy forbids all network access. Keep it that way.
 - `@cantoo/pdf-lib`, because the original pdf-lib is unmaintained. qpdf (WebAssembly) is the fallback.
 - Always load with `throwOnInvalidObject: true`; the default silently drops damaged content.
 - Reject hidden layers: copying pages loses layer settings, so an answer key could be printed.

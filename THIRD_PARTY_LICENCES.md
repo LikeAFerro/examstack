@@ -14,15 +14,23 @@ alongside Examstack's MIT licence.
 | node-html-better-parser | MIT | Needed by pdf-lib |
 | tslib | 0BSD | Needed by pdf-lib |
 
-The MIT licence requires its copyright notice to travel with the code. Nothing
-is bundled today, because `npm ci` downloads each package with its licence. The
-single-file page planned for phase 2 must include these notices.
+`@cantoo/pdf-lib` also contains code and data from other projects: Mozilla pdf.js
+(Apache-2.0), PDFKit, UPNG and base64-arraybuffer (MIT), and Adobe's metrics for
+the standard PDF fonts (free to use and distribute with their notice). `culori`
+includes colour code by Björn Ottosson (MIT).
+
+These licences require their notices to travel with the code. `npm run build`
+collects them all into the "Licences" section at the bottom of `examstack.html`.
+`licences/Apache-2.0.txt` is there for that purpose.
 
 ## Used only for development
 
 | Package | Licence |
 |---|---|
+| esbuild, @esbuild/* | MIT |
+| playwright-core | Apache-2.0 |
 | typescript, @typescript/typescript-* | Apache-2.0 |
 | @types/node, undici-types | MIT |
 
-The tests run Poppler (GPL) as a separate program. It is not included or linked.
+The tests run Poppler (GPL), Chromium and Firefox as separate programs. They are
+not included or linked.

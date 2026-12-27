@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examstack</title>
+<style>{{style}}</style>
+</head>
+<body>
+<header>
+  <h1>Examstack</h1>
+  <p>Turns your exam versions into one PDF, printed in desk order. Your files stay on this computer.</p>
+</header>
+<noscript><p class="error">This page needs JavaScript. Your school may have turned it off for local files.</p></noscript>
+<main>
+  <section>
+    <h2>Exam versions</h2>
+    <div id="drop">
+      <p>Drop PDFs here, or</p>
+      <button type="button" id="choose">Choose PDFs</button>
+      <input type="file" id="files" accept=".pdf,application/pdf" multiple hidden>
+    </div>
+    <ul id="rejected" class="error" role="alert"></ul>
+    <ul id="versions"></ul>
+  </section>
+
+  <section>
+    <h2><label for="order">Desk order</label></h2>
+    <input type="text" id="order" placeholder="A,B,C,A" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="order-help">
+    <p id="order-help" class="hint">One version name per desk, separated by commas.</p>
+  </section>
+
+  <section>
+    <h2 id="sides-title">Printing</h2>
+    <div role="radiogroup" aria-labelledby="sides-title">
+      <label><input type="radio" name="sides" value="duplex" checked> Double-sided <span class="hint">Blank pages are added so every copy starts on a new sheet.</span></label>
+      <label><input type="radio" name="sides" value="single"> Single-sided <span class="hint">For printers that can only print on one side.</span></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Summary</h2>
+    <p id="status" aria-live="polite"></p>
+    <ul id="warnings"></ul>
+    <button type="button" id="export" disabled>Create PDF</button>
+    <p id="result" aria-live="polite"></p>
+    <table id="copies" hidden>
+      <thead><tr><th>Copy</th><th>Version</th><th>Starts on page</th><th>Pages</th><th>Sheets</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</main>
+<footer>
+  <details><summary>Licences</summary><pre>{{licences}}</pre></details>
+</footer>
+<script>{{script}}</script>
+</body>
+</html>

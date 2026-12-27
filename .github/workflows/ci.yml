@@ -13,4 +13,9 @@ jobs:
           cache: npm
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: npm ci
+      - run: npx playwright-core install --with-deps chromium-headless-shell firefox
       - run: npm run check
+      - uses: actions/upload-artifact@v7
+        with:
+          name: examstack
+          path: dist/examstack.html

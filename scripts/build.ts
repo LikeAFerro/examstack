@@ -1,0 +1,91 @@
+// Packs src/web and its libraries into one HTML file that works offline.
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { build } from 'esbuild';
+
+const root = join(import.meta.dirname, '..');
+const web = join(root, 'src/web');
+
+const bundle = await build({
+  absWorkingDir: root,
+  entryPoints: ['src/web/main.ts'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  target: ['chrome109', 'edge109', 'firefox115'],
+  legalComments: 'none', // the full licences are added below
+  metafile: true,
+  write: false,
+});
+// "<!--" can change where the browser ends a script. The libraries only have it
+// in strings and regular expressions, where the escaped form means the same.
+const script = bundle.outputFiles[0]!.text.replaceAll('<!--', '\\x3C!--');
+if (/<\/script/i.test(script)) throw new Error('The script would end its HTML element early');
+const style = readFileSync(join(web, 'style.css'), 'utf8');
+
+const values: Record<string, string> = {
+  // default-src 'none' forbids every network request, so files cannot leave.
+  csp: `default-src 'none'; script-src '${hash(script)}'; style-src '${hash(style)}'; base-uri 'none'; form-action 'none'`,
+  style,
+  script,
+  licences: escapeHtml(licences(Object.keys(bundle.metafile.inputs))),
+};
+const html = readFileSync(join(web, 'index.html'), 'utf8').replace(
+  /\{\{(\w+)\}\}/g,
+  (_, key: string) => values[key]!,
+);
+mkdirSync(join(root, 'dist'), { recursive: true });
+writeFileSync(join(root, 'dist/examstack.html'), html);
+console.log(`dist/examstack.html: ${Math.round(Buffer.byteLength(html) / 1024)} KB`);
+
+/**
+ * Every notice that must travel with the bundle: our licence, all licence files
+ * in the bundled packages, and copyright comments in the bundled source, since
+ * the packages contain code ported from other projects.
+ */
+function licences(files: string[]): string {
+  const packages = new Set(
+    files.flatMap((file) => /^node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(file)?.[1] ?? []),
+  );
+  const texts = [`Examstack\n\n${readText('LICENSE')}`];
+  for (const name of [...packages].sort()) {
+    const folder = `node_modules/${name}`;
+    const found = readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
+      .filter((path) => /(^|[\\/])licen[cs]e[^\\/]*$/i.test(path))
+      .sort();
+    if (found.length === 0) throw new Error(`${name} has no licence file`);
+    for (const path of found) texts.push(`${name}\n\n${readText(`${folder}/${path}`)}`);
+  }
+
+  const notices = new Set<string>();
+  for (const file of files.filter((path) => path.endsWith('.js'))) {
+    for (const [comment] of readText(file).matchAll(/\/\*[^]*?\*\/|(?:^\/\/.*\n)+/gm)) {
+      if (/copyright/i.test(comment)) notices.add(comment.replace(/^\s*(\/\*|\*\/|\*|\/\/) ?/gm, '').trim());
+    }
+  }
+  // The font data is compressed in the bundle; its notices are in the original
+  // files. Adobe asks for this paragraph and for modifications to be stated.
+  const fonts = 'node_modules/@cantoo/pdf-lib/src/packages/standard-fonts/font_metrics';
+  const terms = readText(`${fonts}/MustRead.html`).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  notices.add(`${terms}\n(Modified: pdf-lib converted these files to compressed JSON.)`);
+  for (const file of readdirSync(join(root, fonts)).filter((name) => name.endsWith('.afm'))) {
+    const line = /^Comment (Copyright.*)$/m.exec(readText(`${fonts}/${file}`))?.[1];
+    if (line) notices.add(`Font metrics: ${line.trim()}`);
+  }
+  texts.push(`Other code and data inside these packages\n\n${[...notices].join('\n\n')}`);
+  texts.push(readText('licences/Apache-2.0.txt'));
+  return texts.map((text) => text.trim()).join('\n\n----------\n\n');
+}
+
+function readText(path: string): string {
+  return readFileSync(join(root, path), 'utf8');
+}
+
+function hash(text: string): string {
+  return `sha256-${createHash('sha256').update(text).digest('base64')}`;
+}
+
+function escapeHtml(text: string): string {
+  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+}

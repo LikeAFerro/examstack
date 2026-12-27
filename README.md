@@ -6,13 +6,29 @@ sheet.
 
 Your files stay on your computer: Examstack makes no network connections.
 
-**Status:** the command line works. A page for teachers that opens in the
-browser, with nothing to install, is planned next.
-
 ## Usage
 
-You need [Node.js](https://nodejs.org) 22.18 or later. In this folder, run
-`npm ci` once, then:
+Open `examstack.html` in Edge, Chrome or Firefox. It is a single file that works
+offline, with nothing to install.
+
+1. Drop in your PDFs, or choose them. Each gets a name (A, B, C...) that you can
+   change.
+2. Type the desk order, such as `A,B,C,A`.
+3. Choose double-sided or single-sided.
+4. Check the summary and press **Create PDF**.
+
+To make `examstack.html` from the source code, install
+[Node.js](https://nodejs.org) 22.18 or later, then run `npm ci` and
+`npm run build` in this folder. The page is written to `dist/examstack.html`, and
+you can copy it to a USB stick or a shared folder.
+
+The browser itself stops the page from using the network, through a content
+security policy that forbids every connection.
+
+If your school blocks local HTML files, the same file also works from any web
+server. The PDFs are still processed on your computer.
+
+### Command line
 
 ```sh
 # See the summary without writing anything
@@ -22,7 +38,7 @@ node src/cli.ts A=exam-a.pdf B=exam-b.pdf C=exam-c.pdf --order A,B,C,A --preview
 node src/cli.ts A=exam-a.pdf B=exam-b.pdf C=exam-c.pdf --order A,B,C,A --out print.pdf
 ```
 
-If A has 3 pages, B has 2 and C has 1, this prints:
+If A has 3 pages, B has 2 and C has 1, you get:
 
 ```
 Copy  Version  Starts on page  Pages        Sheets
@@ -34,13 +50,15 @@ Copy  Version  Starts on page  Pages        Sheets
 Total: 12 pages on 6 duplex sheets
 ```
 
-If your printer cannot print double-sided, add `--single-sided`: every page gets
-its own sheet and no blanks are added. Use that file only with double-sided
+If your printer cannot print double-sided, choose single-sided
+(`--single-sided` on the command line): every page gets its own sheet and no
+blanks are added. Use that file only with double-sided
 printing turned off, or two students may share a sheet.
 
 Version names can be anything without a comma, such as `"Form 1=exam.pdf"`.
 Capital letters don't matter in the order. Examstack never changes the input
-files and never overwrites an existing file.
+files. The command line never overwrites a file; in the browser, your download
+settings decide, and most browsers rename the new file.
 
 ## Printing
 
@@ -53,7 +71,7 @@ For a double-sided file:
    blanks, later copies start on the back of a sheet.
 4. Test with a short order before printing a whole class.
 
-For a `--single-sided` file, choose single-sided printing instead of step 1; step
+For a single-sided file, choose single-sided printing instead of step 1; step
 3 doesn't matter.
 
 If every page is landscape, "flip on short edge" may be the right choice.
@@ -82,12 +100,14 @@ For the last two, printing the document to a new PDF usually solves it.
 
 ## Development
 
-The tests also need Poppler (`poppler-utils` on Fedora and Debian), which reads
-the output independently of the library that wrote it.
+The tests need Poppler (`poppler-utils` on Fedora and Debian), which reads the
+output independently of the library that wrote it, and two test browsers (about
+600 MB, kept in `~/.cache/ms-playwright`).
 
 ```sh
 npm ci
-npm run check    # type-check and run all tests
+npx playwright-core install chromium-headless-shell firefox
+npm run check    # type-check, build the page and run all tests
 ```
 
 ## Licence
